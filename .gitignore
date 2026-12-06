@@ -1,0 +1,46 @@
+.DS_Store
+__pycache__/
+.venv/
+*.pyc
+# weights and large data live on Hugging Face / local disk, not in git
+checkpoints_fish/
+*.pt
+*.safetensors
+data/*.gz
+results/overnight_raw/*.gz
+# scripts that read private data collections
+research/legacy_lm/prep_text.py
+research/legacy_lm/run_all.sh
+research/legacy_lm2/prep_text2.py
+research/legacy_lm2/setup_h100.sh
+research/pilot_scripts/tok_exp2.py
+research/pilot_scripts/tok_exp3.py
+research/pilot_scripts/tok_final.py
+plan_from_scratch.md
+research/
+# local only: notes, raw results, pilots, first (contaminated) loss test
+docs/notes.md
+docs/fish_summary.html
+docs/fonts/
+results/overnight_raw/
+results/pilot/
+results/evals/
+results/evals_fix/
+results/runs/
+results/decision.json
+results/meta.json
+results/cite/
+results/ood/*.json
+results/ood/ood_overlap.py
+# server runners and one-off experiments (local only)
+scripts/ablations.sh
+scripts/chain.sh
+scripts/chain_cite.sh
+scripts/decide.py
+scripts/diagnose_chain.sh
+scripts/overnight.sh
+scripts/overnight2.sh
+scripts/overnight_summary.py
+scripts/score_old_preds.py
+scripts/teacher_bench.py
+docs/

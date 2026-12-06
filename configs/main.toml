@@ -1,0 +1,7 @@
+# the long run (s135: 16 layers). Override anything on the command line, e.g.  train.tokens=20e9
+run = "main"
+[model]
+layers = 16
+[train]
+tokens = 10e9
+compile = true

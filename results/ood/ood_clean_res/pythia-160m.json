@@ -1,0 +1,27 @@
+{
+ "model": "EleutherAI/pythia-160m",
+ "params_M": 162,
+ "max_len": 1024,
+ "groups": {
+  "ar_wikipedia_tydi": {
+   "raw": 2.2615118649189316,
+   "norm": 2.3019275525278897,
+   "cut_docs": 135
+  },
+  "ar_wikipedia_xquad_translated": {
+   "raw": 2.0489666074180413,
+   "norm": 2.1009689620618985,
+   "cut_docs": 4
+  },
+  "en_wikipedia_tydi": {
+   "raw": 1.230589479880067,
+   "norm": 1.230589479880067,
+   "cut_docs": 1
+  },
+  "en_wikipedia_xquad": {
+   "raw": 1.187627351927096,
+   "norm": 1.187627351927096,
+   "cut_docs": 0
+  }
+ }
+}

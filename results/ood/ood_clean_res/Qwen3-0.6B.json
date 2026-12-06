@@ -1,0 +1,27 @@
+{
+ "model": "Qwen/Qwen3-0.6B",
+ "params_M": 596,
+ "max_len": 1024,
+ "groups": {
+  "ar_wikipedia_tydi": {
+   "raw": 1.1355928870954854,
+   "norm": 1.2000777577707396,
+   "cut_docs": 40
+  },
+  "ar_wikipedia_xquad_translated": {
+   "raw": 1.066162966454859,
+   "norm": 1.1430179324331202,
+   "cut_docs": 0
+  },
+  "en_wikipedia_tydi": {
+   "raw": 1.0532631033577278,
+   "norm": 1.0532631033577278,
+   "cut_docs": 1
+  },
+  "en_wikipedia_xquad": {
+   "raw": 1.020076670976914,
+   "norm": 1.020076670976914,
+   "cut_docs": 0
+  }
+ }
+}

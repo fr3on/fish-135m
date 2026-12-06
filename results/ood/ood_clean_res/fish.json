@@ -1,0 +1,27 @@
+{
+ "model": "runs/main/model.pt",
+ "params_M": 137,
+ "max_len": 1024,
+ "groups": {
+  "ar_wikipedia_tydi": {
+   "raw": 0.8231742633471476,
+   "norm": 0.8299641687032007,
+   "cut_docs": 17
+  },
+  "ar_wikipedia_xquad_translated": {
+   "raw": 0.8193153476088076,
+   "norm": 0.8260735538037884,
+   "cut_docs": 0
+  },
+  "en_wikipedia_tydi": {
+   "raw": 1.1728817343198008,
+   "norm": 1.1728817343198008,
+   "cut_docs": 1
+  },
+  "en_wikipedia_xquad": {
+   "raw": 1.1011103504179898,
+   "norm": 1.1011103504179898,
+   "cut_docs": 0
+  }
+ }
+}

@@ -1,0 +1,7 @@
+# s135: vocab 32,000, tied embeddings
+run = "s135"
+[model]
+hidden_size = 768
+intermediate_size = 2048
+layers = 16
+heads = 12

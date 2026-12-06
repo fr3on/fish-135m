@@ -1,0 +1,21 @@
+{
+ "name": "D_B_plus_arz20",
+ "vocab_size": 32000,
+ "train_docs": 90553,
+ "char_budget_millions": {
+  "web_ar": 10,
+  "text_a_ar": 12,
+  "text_b_arz": 6,
+  "text_b_other": 4,
+  "text_c_ar": 6,
+  "text_c_summary_ar": 2,
+  "arz_web": 20,
+  "web_en": 60,
+  "text_c_en": 6
+ },
+ "arabic_normalization": "remove diacritics/tatweel; alef variants->alef; alef maqsura->yaa; applied to Arabic text before encoding (apply norm_ar() at inference too)",
+ "pretokenizer": "regex split (letters/digit/punct/space) + ByteLevel",
+ "seed": 11,
+ "sources": "Arabic and English web text plus smaller Arabic domain text; see the model card.",
+ "tokens_per_word_heldout": "see NOTES"
+}

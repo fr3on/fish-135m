@@ -1,0 +1,17 @@
+# tiny run that finishes in a minute on CPU or GPU: used by tests and as the first check on any new machine
+run = "smoke"
+[data]
+seq = 128
+[model]
+hidden_size = 64
+intermediate_size = 128
+layers = 2
+heads = 2
+[train]
+tokens = 2e6
+bs_tokens = 8192
+micro_batch = 8
+eval_every = 50
+save_every = 50
+[schedule]
+warmup = 10

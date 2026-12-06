@@ -1,0 +1,7 @@
+# s50: vocab 32,000, tied embeddings
+run = "s50"
+[model]
+hidden_size = 512
+intermediate_size = 1408
+layers = 8
+heads = 8

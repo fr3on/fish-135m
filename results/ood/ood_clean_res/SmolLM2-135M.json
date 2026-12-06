@@ -1,0 +1,27 @@
+{
+ "model": "HuggingFaceTB/SmolLM2-135M",
+ "params_M": 134,
+ "max_len": 1024,
+ "groups": {
+  "ar_wikipedia_tydi": {
+   "raw": 1.4728943459807138,
+   "norm": 1.4874000810219885,
+   "cut_docs": 287
+  },
+  "ar_wikipedia_xquad_translated": {
+   "raw": 1.4202539469975772,
+   "norm": 1.43890019974862,
+   "cut_docs": 20
+  },
+  "en_wikipedia_tydi": {
+   "raw": 0.9431949691285855,
+   "norm": 0.9431949691285855,
+   "cut_docs": 2
+  },
+  "en_wikipedia_xquad": {
+   "raw": 0.9036336014275331,
+   "norm": 0.9036336014275331,
+   "cut_docs": 0
+  }
+ }
+}

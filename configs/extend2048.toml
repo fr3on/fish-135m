@@ -1,0 +1,20 @@
+# continue training the finished 137M model on longer sequences (2048) so it can read the citation prompts (median 1,385 tokens, max 2,395)
+run = "extend2048"
+[data]
+seq = 2048
+[model]
+layers = 16
+[optim]
+name = "muon"
+muon_lr = 0.01
+lr = 3e-4
+[schedule]
+warmup = 100
+decay_frac = 0.2
+[train]
+tokens = 1e9
+micro_batch = 16
+compile = true
+eval_every = 1000
+save_every = 500
+init_from = "runs/main/model.pt"

@@ -1,0 +1,186 @@
+"""usage:
+fish config   [file.toml] [a.b=value ...]                 print the resolved config and its hash
+fish tokenize --tokenizer DIR --corpus DIR --heldout DIR --out DIR
+fish train    file.toml [a.b=value ...] [--out runs/NAME]  train (resumes if the run folder has a checkpoint)
+fish bpb      --heldout DIR --out results.json (--hf MODEL_ID | --ckpt model.pt --config file.toml --tokenizer DIR) [--max-len N]
+fish finetune --config file.toml --init model.pt --tokenizer DIR --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 1e-4 --absent-frac 0.15]
+fish cite     --model model.pt --config file.toml --tokenizer DIR --items items.json [--hard hard_sets.json] --out results.json
+fish diagnose --model model.pt --config file.toml --tokenizer DIR --items items.json --out results.json [--per-lang 100]
+fish eval     --ckpt model.pt --config file.toml --tokenizer DIR | --hf MODEL_ID   [--tasks a,b] [--limit N] --out results.json"""
+
+import argparse, json
+from . import config as C
+
+
+def main(argv=None) -> None:
+    p = argparse.ArgumentParser(prog="fish")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("config")
+    c.add_argument("file", nargs="?")
+    c.add_argument("overrides", nargs="*")
+    k = sub.add_parser("tokenize")
+    for f in ("tokenizer", "corpus", "heldout", "out"):
+        k.add_argument(f"--{f}", required=True)
+    t = sub.add_parser("train")
+    t.add_argument("file")
+    t.add_argument("overrides", nargs="*")
+    t.add_argument("--out")
+    e = sub.add_parser("eval")
+    e.add_argument("--ckpt")
+    e.add_argument("--config")
+    e.add_argument("--tokenizer")
+    e.add_argument("--hf")
+    e.add_argument("--tasks", default="hellaswag,arc_easy,arabicmmlu,alghafa_exams")
+    e.add_argument("--limit", type=int, default=0)
+    e.add_argument("--out", required=True)
+    b = sub.add_parser("bpb")
+    b.add_argument("--heldout", required=True)
+    b.add_argument("--out", required=True)
+    b.add_argument("--hf")
+    b.add_argument("--ckpt")
+    b.add_argument("--config")
+    b.add_argument("--tokenizer")
+    b.add_argument("--max-len", type=int, default=1024)
+    f = sub.add_parser("finetune")
+    [f.add_argument(f"--{x}", required=True) for x in ("config", "data", "out")]
+    f.add_argument("--init", default="")
+    f.add_argument("--tokenizer", default="")
+    f.add_argument("--holdout", type=int, default=0)
+    f.add_argument("--limit", type=int, default=0)
+    f.add_argument("--hf", default="")
+    f.add_argument("--epochs", type=int, default=3)
+    f.add_argument("--lr", type=float, default=1e-4)
+    f.add_argument("--absent-frac", type=float, default=0.15)
+    f.add_argument("--max-len", type=int, default=2048)
+    f.add_argument("--fit-with", default="")
+    f.add_argument("--seed", type=int, default=0)
+    ct = sub.add_parser("cite")
+    [ct.add_argument(f"--{x}", required=True) for x in ("config", "items", "out")]
+    ct.add_argument("--model", default="")
+    ct.add_argument("--tokenizer", default="")
+    ct.add_argument("--hf-dir", default="")
+    ct.add_argument("--hard")
+    ct.add_argument("--holdout", default="")
+    ct.add_argument("--max-len", type=int, default=2048)
+    ct.add_argument("--per-lang", type=int, default=200)
+    ct.add_argument("--clean", action="store_true")
+    ct.add_argument("--batch", type=int, default=8)
+    ct.add_argument("--max-new", type=int, default=40)
+    d = sub.add_parser("diagnose")
+    [
+        d.add_argument(f"--{x}", required=True)
+        for x in ("model", "config", "tokenizer", "items", "out")
+    ]
+    d.add_argument("--per-lang", type=int, default=100)
+    a = p.parse_args(argv)
+    if a.cmd == "config":
+        cfg = C.load(a.file, a.overrides)
+        print(json.dumps(C.to_dict(cfg), indent=1))
+        print("hash", C.config_hash(cfg))
+    elif a.cmd == "tokenize":
+        from .stages.tokenize import tokenize_groups
+
+        tokenize_groups(a.tokenizer, a.corpus, a.heldout, a.out)
+    elif a.cmd == "train":
+        from .train.trainer import Trainer
+
+        cfg = C.load(a.file, a.overrides)
+        Trainer(cfg, a.out or f"runs/{cfg.run}").run()
+    elif a.cmd == "finetune":
+        from .stages.finetune import finetune
+
+        finetune(
+            C.load(a.config),
+            a.init,
+            a.tokenizer,
+            a.data,
+            a.out,
+            a.epochs,
+            a.lr,
+            a.absent_frac,
+            max_len=a.max_len,
+            holdout=a.holdout,
+            limit=a.limit,
+            hf=a.hf,
+            fit_with=a.fit_with,
+            seed=a.seed,
+        )
+    elif a.cmd == "diagnose":
+        import torch
+        from .evals import diagnose
+        from .plugins import load_builtin
+        from .registry import MODELS
+        from .tokenization import Tokenizer
+
+        load_builtin()
+        cfg = C.load(a.config)
+        model = MODELS.get(cfg.model.name)(cfg.model, 2048)
+        model.load_state_dict(torch.load(a.model, map_location="cpu"))
+        model = model.bfloat16().cuda().eval()
+        diagnose.run(
+            model, Tokenizer(a.tokenizer), json.load(open(a.items))["items"], a.per_lang, out=a.out
+        )
+    elif a.cmd == "cite":
+        import torch
+        from .evals import cite
+        from .plugins import load_builtin
+        from .registry import MODELS
+        from .tokenization import Tokenizer
+
+        load_builtin()
+        cfg = C.load(a.config)
+        if a.hf_dir:
+            from transformers import AutoModelForCausalLM
+            from .stages.finetune import HFTokenizer
+
+            model = (
+                AutoModelForCausalLM.from_pretrained(a.hf_dir, torch_dtype=torch.bfloat16)
+                .cuda()
+                .eval()
+            )
+            tok = HFTokenizer(a.hf_dir)
+        else:
+            model = MODELS.get(cfg.model.name)(cfg.model, a.max_len)
+            model.load_state_dict(torch.load(a.model, map_location="cpu"))
+            model = model.bfloat16().cuda().eval()
+            tok = Tokenizer(a.tokenizer)
+        cite.run(
+            model,
+            tok,
+            json.load(open(a.items))["items"],
+            json.load(open(a.hard)) if a.hard else None,
+            a.out,
+            a.per_lang,
+            clean=a.clean,
+            batch=a.batch,
+            max_new=a.max_new,
+        )
+        if a.holdout:
+            from .evals import pairs
+
+            pairs.run(model, tok, a.holdout, out=a.out.replace(".json", "_holdout.json"))
+    elif a.cmd == "bpb":
+        from .evals import bpb, scoring
+
+        if a.hf:
+            scorer, ours = scoring.load_hf_scorer(a.hf), False
+        elif a.ckpt and a.config and a.tokenizer:
+            scorer, ours = scoring.load_fish_scorer(a.ckpt, C.load(a.config), a.tokenizer), True
+        else:
+            p.error("bpb needs --hf MODEL_ID, or --ckpt with --config and --tokenizer")
+        bpb.run(scorer, a.heldout, a.out, ours, a.max_len)
+    elif a.cmd == "eval":
+        from .evals.run import run_tasks
+        from .evals import scoring
+
+        if a.hf:
+            scorer = scoring.load_hf_scorer(a.hf)
+        elif a.ckpt and a.config and a.tokenizer:
+            scorer = scoring.load_fish_scorer(a.ckpt, C.load(a.config), a.tokenizer)
+        else:
+            p.error("eval needs --hf MODEL_ID, or --ckpt with --config and --tokenizer")
+        run_tasks(scorer, a.tasks.split(","), a.limit, a.out)
+
+
+if __name__ == "__main__":
+    main()

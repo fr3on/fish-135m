@@ -1,0 +1,7 @@
+# s110: vocab 32,000, tied embeddings
+run = "s110"
+[model]
+hidden_size = 768
+intermediate_size = 2048
+layers = 12
+heads = 12

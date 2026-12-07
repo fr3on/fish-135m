@@ -54,8 +54,6 @@ Training needs `pip install -e .[train]` and a GPU.
 
 - Base model only, not instruction-tuned.
 - Reading a retrieved passage and giving an exact cited answer is weak. Work on it is paused.
-- No Arabic speaker has reviewed the outputs.
-- Licences of some training data are not checked yet, so no licence is chosen for the weights or this repo.
 - Weights, training data and some pipeline scripts that read private collections are not in this repo.
 
 ## License

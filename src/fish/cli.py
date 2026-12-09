@@ -6,6 +6,8 @@ fish bpb      --heldout DIR --out results.json (--hf MODEL_ID | --ckpt model.pt 
 fish finetune --config file.toml --init model.pt --tokenizer DIR --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 1e-4 --absent-frac 0.15]
 fish sft      --model fr3on/Fish-135M --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 3e-5 --template "{prompt}\\n"]   fine-tune any Hugging Face causal LM
 fish qa       --eval items.jsonl --models MODEL [MODEL ...] [--limit N --shots N --train pairs.jsonl --out results.json]   exact match and F1 with intervals
+fish data     news|tydi-cite|tydi-sft ARGS ...     build test and training sets (news_test_set, TyDi citation data, TyDi QA fine-tune data); `fish data NAME -h` for each
+fish dump-answers MODEL.pt CONFIG TOKENIZER_DIR ITEMS.json OUT.json [N_PER_LANG]   model replies with question, gold answer and passage, for manual review
 fish cite     --model model.pt --config file.toml --tokenizer DIR --items items.json [--hard hard_sets.json] --out results.json
 fish diagnose --model model.pt --config file.toml --tokenizer DIR --items items.json --out results.json [--per-lang 100]
 fish overlap  --heldout DIR --bins DIR --tokenizer DIR --out overlap.json [--window 13 --workers 8 --clean-out DIR]
@@ -72,6 +74,11 @@ def main(argv=None) -> None:
     f.add_argument("--max-len", type=int, default=2048)
     f.add_argument("--fit-with", default="")
     f.add_argument("--seed", type=int, default=0)
+    dt = sub.add_parser("data")
+    dt.add_argument("which", choices=["news", "tydi-cite", "tydi-sft"])
+    dt.add_argument("args", nargs=argparse.REMAINDER)
+    dm = sub.add_parser("dump-answers")
+    dm.add_argument("args", nargs=argparse.REMAINDER)
     sf = sub.add_parser("sft")
     sf.add_argument("--data", required=True)
     sf.add_argument("--out", required=True)
@@ -149,6 +156,15 @@ def main(argv=None) -> None:
             fit_with=a.fit_with,
             seed=a.seed,
         )
+    elif a.cmd == "data":
+        import importlib
+
+        mod = {"news": "news", "tydi-cite": "tydi_cite", "tydi-sft": "tydi_sft"}[a.which]
+        importlib.import_module(f"fish.data.{mod}").main(a.args)
+    elif a.cmd == "dump-answers":
+        from .evals import dump_answers
+
+        dump_answers.main(a.args)
     elif a.cmd == "sft":
         from .stages.sft import sft
 

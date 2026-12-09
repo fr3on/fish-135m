@@ -2,7 +2,7 @@
 intervals over the questions and over the paired difference to the first model.
 
 Items: .jsonl, each {"prompt": ..., "answers": [...], "id": ...}; the prompt is what the model was fine-tuned on (see
-scripts/build_sft_tydi.py). The model reads  [eos] + tokens(normalise(shots + prompt + newline))  and answers greedily in float32;
+`fish data tydi-sft`). The model reads  [eos] + tokens(normalise(shots + prompt + newline))  and answers greedily in float32;
 the reply is cut at the first line break. Every model is scored with the same Arabic normaliser and without punctuation, so
 the answers are compared alike whatever tokenizer the model has. --shots N puts N short solved examples from a training file
 in front of the question."""

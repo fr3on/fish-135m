@@ -4,21 +4,22 @@ Human-written questions over Arabic Wikipedia passages; the answer is a span of 
 prompt   = "السياق: <passage window>\nالسؤال: <question>\nالجواب:"      response = the answer span
 Writes <out>_train.jsonl and <out>_eval.jsonl (the official validation split, never trained on).
 
-Rules, as in build_tydi_train.py: a train row is dropped if its passage or its article title also occurs in validation.
+Rules, as in `fish data tydi-cite`: a train row is dropped if its passage or its article title also occurs in validation.
 The passage is cut to a window of at most --window characters that contains the answer. Pre-training used Arabic Wikipedia,
 so the model may have seen the passages; the questions and answers it has not.
-usage: python scripts/build_sft_tydi.py --out data/tydi_ar [--window 1200]
+usage: fish data tydi-sft --out data/tydi_ar [--window 1200]
 """
 
 import argparse, io, json, random, urllib.request
 
-import pyarrow.parquet as pq
 
 BASE = "https://huggingface.co/api/datasets/google-research-datasets/tydiqa/parquet/secondary_task/{}/0.parquet"
 
 
 def load(split):
     """Arabic rows of one split as a list of dicts"""
+    import pyarrow.parquet as pq
+
     table = pq.read_table(io.BytesIO(urllib.request.urlopen(BASE.format(split)).read()))
     return [r for r in table.to_pylist() if r["id"].startswith("arabic")]
 
@@ -52,11 +53,11 @@ def rows(src, size, banned_titles=(), banned_ctx=()):
     return out, drop
 
 
-def main():
-    ap = argparse.ArgumentParser()
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="fish data tydi-sft")
     ap.add_argument("--out", required=True)
     ap.add_argument("--window", type=int, default=1200)
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     tr, va = load("train"), load("validation")
     ev, d_ev = rows(va, a.window)
     tt, tc = {r["title"] for r in va}, {r["context"] for r in va}
@@ -76,7 +77,3 @@ def main():
         "->",
         train[0]["response"],
     )
-
-
-if __name__ == "__main__":
-    main()

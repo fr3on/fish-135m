@@ -109,7 +109,7 @@ fish eval \
   --tokenizer tokenizer --out downstream.json
 ```
 
-`scripts/news_test_set.py` builds the news test set from a scrape and splits it by site and by period. `configs/exp300_muon.toml` and `configs/exp300_adamw.toml` are the short Muon against AdamW comparison.
+`fish data news` (`select`, `urls`, `split`) builds the news test set from a scrape and splits it by site and by period. `configs/exp300_muon.toml` and `configs/exp300_adamw.toml` are the short Muon against AdamW comparison.
 
 ## Fine-tune
 
@@ -125,7 +125,7 @@ fish eval \
 95% bootstrap intervals over the questions. Before fine-tuning both models only continue the text, so the low scores say that they do not know the answer format, not that they cannot read. Two examples in the prompt did not help the base Fish (F1 9.8). After fine-tuning Qwen is ahead by 11.5 F1 points (8.7 to 14.1), with 3.6 times the parameters and far more pre-training data. The two models used different learning rates (2e-5 and 1e-5) and neither was tuned; the passages come from Arabic Wikipedia, which Fish saw in pre-training, but the questions and answers it did not. One task, one seed.
 
 ```bash
-python scripts/build_sft_tydi.py --out data/tydi_ar
+fish data tydi-sft --out data/tydi_ar
 fish sft --data data/tydi_ar_train.jsonl --out runs/sft_tydi --epochs 3 --lr 2e-5
 fish qa --eval data/tydi_ar_eval.jsonl --models fr3on/Fish-135M runs/sft_tydi/best --out qa.json
 ```

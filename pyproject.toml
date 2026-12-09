@@ -7,7 +7,7 @@ license = {text = "MIT"}
 dependencies = []                       # the core (config, registry, manifest, text normalisation) uses only the standard library
 
 [project.optional-dependencies]
-train = ["torch", "transformers", "tokenizers", "numpy", "datasets", "huggingface_hub", "pyarrow", "scikit-learn", "joblib"]
+train = ["torch", "transformers", "tokenizers", "numpy", "pandas", "datasets", "huggingface_hub", "pyarrow", "scikit-learn", "joblib"]
 dev = ["pytest", "numpy"]
 
 [project.scripts]

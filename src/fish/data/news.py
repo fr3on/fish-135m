@@ -4,9 +4,9 @@ The scrape is a folder per site with *.jsonl files, each line {"url", "date", "t
 `urls` step writes the address and a hash of the text instead, so the set can be rebuilt from a new scrape and checked against the original.
 
 usage:
-    python news_test_set.py select --site youm7='data/youm7/*.jsonl' --site masrawy='data/masrawy/*.jsonl' --out news_2026.jsonl
-    python news_test_set.py urls   --test news_2026.jsonl --site youm7='data/youm7/*.jsonl' --out news_test_urls.jsonl
-    python news_test_set.py split  --test news_2026.jsonl --out heldout_news_split --cut-month 10
+    fish data news select --site youm7='data/youm7/*.jsonl' --site masrawy='data/masrawy/*.jsonl' --out news_2026.jsonl
+    fish data news urls   --test news_2026.jsonl --site youm7='data/youm7/*.jsonl' --out news_test_urls.jsonl
+    fish data news split  --test news_2026.jsonl --out heldout_news_split --cut-month 10
 Then `fish bpb --heldout heldout_news_split ...` reports every site and both periods as separate sets."""
 
 import argparse, glob, hashlib, json, os, random
@@ -89,9 +89,11 @@ def split(test: str, out: str, cut_month: int) -> None:
         print(name, len(texts))
 
 
-def main() -> None:
+def main(argv=None) -> None:
     p = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        prog="fish data news",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("select")
@@ -110,7 +112,7 @@ def main() -> None:
     sp.add_argument("--test", required=True)
     sp.add_argument("--out", required=True)
     sp.add_argument("--cut-month", type=int, default=10)
-    a = p.parse_args()
+    a = p.parse_args(argv)
     if a.cmd == "select":
         select(_sites(a.site), a.year, a.per_site, a.total, a.seed, a.out)
     elif a.cmd == "urls":

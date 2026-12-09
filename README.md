@@ -111,9 +111,30 @@ fish eval \
 
 `scripts/news_test_set.py` builds the news test set from a scrape and splits it by site and by period. `configs/exp300_muon.toml` and `configs/exp300_adamw.toml` are the short Muon against AdamW comparison.
 
+## Fine-tune
+
+`fish sft` fine-tunes the model on prompt and response pairs (one GPU, loss on the response only, float32 weights with bfloat16 autocast; about 22k tokens per second on a 32 GB AMD R9700). As a test, it was run on the Arabic part of [TyDi QA GoldP](https://huggingface.co/datasets/google-research-datasets/tydiqa) (Apache-2.0): a passage and a question in, the answer span out. Training questions that share an article title or passage with the validation split were removed; the 921 validation questions were never trained on. The reference model went through the same data and the same scoring.
+
+| Model | Exact match | F1 |
+|---|---|---|
+| Fish-135M, before | 0.1 | 15.6 |
+| Qwen2.5-0.5B, before | 0.4 | 22.2 |
+| **Fish-135M, after** | 43.1 [40.0, 46.3] | 64.8 [62.2, 67.4] |
+| Qwen2.5-0.5B, after | 53.0 [49.7, 56.1] | 76.3 [74.0, 78.4] |
+
+95% bootstrap intervals over the questions. Before fine-tuning both models only continue the text, so the low scores say that they do not know the answer format, not that they cannot read. Two examples in the prompt did not help the base Fish (F1 9.8). After fine-tuning Qwen is ahead by 11.5 F1 points (8.7 to 14.1), with 3.6 times the parameters and far more pre-training data. The two models used different learning rates (2e-5 and 1e-5) and neither was tuned; the passages come from Arabic Wikipedia, which Fish saw in pre-training, but the questions and answers it did not. One task, one seed.
+
+```bash
+python scripts/build_sft_tydi.py --out data/tydi_ar
+fish sft --data data/tydi_ar_train.jsonl --out runs/sft_tydi --epochs 3 --lr 2e-5
+fish qa --eval data/tydi_ar_eval.jsonl --models fr3on/Fish-135M runs/sft_tydi/best --out qa.json
+```
+
+`fish sft` fine-tunes any Hugging Face causal model (`--model Qwen/Qwen2.5-0.5B`) and keeps the checkpoint with the lowest holdout loss as `best`. `fish qa` reports exact match and F1 with bootstrap intervals, and the paired difference to the first model; `--shots N --train FILE` adds N solved examples in front of each question. Use the same prompt template when you generate from a fine-tuned model.
+
 ## Limits
 
-- A base model: it predicts text and does not follow instructions.
+- A base model: it predicts text and does not follow instructions. It learns a task format from supervised data (see Fine-tune), but its knowledge stays that of a 137M model: fine-tuned on general Arabic instructions it answered in the right style and still got facts wrong.
 - English is well behind Qwen and SmolLM2.
 - One run, one seed; no ablation of the data mix or the tokenizer.
 - The training data are web crawls. The dataset licences (ODC-By, CC0, CC-BY-4.0) cover the collections, not the copyright of the crawled pages.

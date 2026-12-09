@@ -4,6 +4,8 @@ fish tokenize --tokenizer DIR --corpus DIR --heldout DIR --out DIR
 fish train    file.toml [a.b=value ...] [--out runs/NAME]  train (resumes if the run folder has a checkpoint)
 fish bpb      --heldout DIR --out results.json (--hf MODEL_ID | --ckpt model.pt --config file.toml --tokenizer DIR) [--max-len N]
 fish finetune --config file.toml --init model.pt --tokenizer DIR --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 1e-4 --absent-frac 0.15]
+fish sft      --model fr3on/Fish-135M --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 3e-5 --template "{prompt}\\n"]   fine-tune any Hugging Face causal LM
+fish qa       --eval items.jsonl --models MODEL [MODEL ...] [--limit N --shots N --train pairs.jsonl --out results.json]   exact match and F1 with intervals
 fish cite     --model model.pt --config file.toml --tokenizer DIR --items items.json [--hard hard_sets.json] --out results.json
 fish diagnose --model model.pt --config file.toml --tokenizer DIR --items items.json --out results.json [--per-lang 100]
 fish overlap  --heldout DIR --bins DIR --tokenizer DIR --out overlap.json [--window 13 --workers 8 --clean-out DIR]
@@ -70,6 +72,32 @@ def main(argv=None) -> None:
     f.add_argument("--max-len", type=int, default=2048)
     f.add_argument("--fit-with", default="")
     f.add_argument("--seed", type=int, default=0)
+    sf = sub.add_parser("sft")
+    sf.add_argument("--data", required=True)
+    sf.add_argument("--out", required=True)
+    sf.add_argument("--model", default="fr3on/Fish-135M", help="Hugging Face id or a folder")
+    sf.add_argument("--template", default="{prompt}\n")
+    sf.add_argument("--epochs", type=float, default=3)
+    sf.add_argument("--lr", type=float, default=3e-5)
+    sf.add_argument("--micro", type=int, default=8)
+    sf.add_argument("--accum", type=int, default=4)
+    sf.add_argument("--max-len", type=int, default=1024)
+    sf.add_argument("--holdout", type=int, default=200)
+    sf.add_argument("--eval-every", type=int, default=100)
+    sf.add_argument("--warmup", type=float, default=0.05)
+    sf.add_argument("--weight-decay", type=float, default=0.0)
+    sf.add_argument("--max-examples", type=int, default=0)
+    sf.add_argument("--samples", type=int, default=3)
+    sf.add_argument("--seed", type=int, default=0)
+    qa = sub.add_parser("qa")
+    qa.add_argument("--eval", required=True)
+    qa.add_argument("--models", nargs="+", required=True)
+    qa.add_argument("--limit", type=int, default=0)
+    qa.add_argument("--max-new", type=int, default=24)
+    qa.add_argument("--shots", type=int, default=0)
+    qa.add_argument("--train", default="")
+    qa.add_argument("--draws", type=int, default=10000)
+    qa.add_argument("--out", default="")
     ct = sub.add_parser("cite")
     [ct.add_argument(f"--{x}", required=True) for x in ("config", "items", "out")]
     ct.add_argument("--model", default="")
@@ -121,6 +149,31 @@ def main(argv=None) -> None:
             fit_with=a.fit_with,
             seed=a.seed,
         )
+    elif a.cmd == "sft":
+        from .stages.sft import sft
+
+        sft(
+            a.model,
+            a.data,
+            a.out,
+            a.template,
+            a.epochs,
+            a.lr,
+            a.micro,
+            a.accum,
+            a.max_len,
+            a.holdout,
+            a.eval_every,
+            a.warmup,
+            a.weight_decay,
+            a.max_examples,
+            a.samples,
+            a.seed,
+        )
+    elif a.cmd == "qa":
+        from .evals import qa
+
+        qa.run(a.models, a.eval, a.limit, a.max_new, a.shots, a.train, a.draws, a.out)
     elif a.cmd == "diagnose":
         import torch
         from .evals import diagnose

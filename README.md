@@ -122,7 +122,9 @@ fish eval \
 | **Fish-135M, after** | 43.1 [40.0, 46.3] | 64.8 [62.2, 67.4] |
 | Qwen2.5-0.5B, after | 53.0 [49.7, 56.1] | 76.3 [74.0, 78.4] |
 
-95% bootstrap intervals over the questions. Before fine-tuning both models only continue the text, so the low scores say that they do not know the answer format, not that they cannot read. Two examples in the prompt did not help the base Fish (F1 9.8). After fine-tuning Qwen is ahead by 11.5 F1 points (8.7 to 14.1), with 3.6 times the parameters and far more pre-training data. The two models used different learning rates (2e-5 and 1e-5) and neither was tuned; the passages come from Arabic Wikipedia, which Fish saw in pre-training, but the questions and answers it did not. One task, one seed.
+95% bootstrap intervals over the questions. Before fine-tuning both models only continue the text, so the low scores say that they do not know the answer format, not that they cannot read. Two examples in the prompt did not help the base Fish (F1 9.8). After fine-tuning Qwen is ahead by 11.5 F1 points (8.7 to 14.1), with 3.6 times the parameters and far more pre-training data. The two models used different learning rates (2e-5 and 1e-5) and neither was tuned; the passages come from Arabic Wikipedia, which Fish saw in pre-training, but the questions and answers it did not. One task, one seed. These fine-tuning results are not in the paper.
+
+Data: TyDi QA (Clark et al., 2020, *TACL* 8, [doi:10.1162/tacl_a_00317](https://doi.org/10.1162/tacl_a_00317)). Reference model: Qwen2.5 (Qwen Team, 2024, [arXiv:2412.15115](https://arxiv.org/abs/2412.15115)).
 
 ```bash
 fish data tydi-sft --out data/tydi_ar

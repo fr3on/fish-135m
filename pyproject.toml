@@ -8,7 +8,7 @@ dependencies = []                       # the core (config, registry, manifest, 
 
 [project.optional-dependencies]
 train = ["torch", "transformers", "tokenizers", "numpy", "datasets", "huggingface_hub", "pyarrow", "scikit-learn", "joblib"]
-dev = ["pytest"]
+dev = ["pytest", "numpy"]
 
 [project.scripts]
 fish = "fish.cli:main"

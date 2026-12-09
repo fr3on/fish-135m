@@ -6,6 +6,9 @@ fish bpb      --heldout DIR --out results.json (--hf MODEL_ID | --ckpt model.pt 
 fish finetune --config file.toml --init model.pt --tokenizer DIR --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 1e-4 --absent-frac 0.15]
 fish cite     --model model.pt --config file.toml --tokenizer DIR --items items.json [--hard hard_sets.json] --out results.json
 fish diagnose --model model.pt --config file.toml --tokenizer DIR --items items.json --out results.json [--per-lang 100]
+fish overlap  --heldout DIR --bins DIR --tokenizer DIR --out overlap.json [--window 13 --workers 8 --clean-out DIR]
+fish bootstrap --results a.json [b.json ...] --group NAME [--mode norm|raw --out table.md]   first file = reference for the paired differences
+fish export   --ckpt model.pt --config file.toml --tokenizer DIR --out DIR    Hugging Face folder (safetensors + tokenizer + normaliser)
 fish eval     --ckpt model.pt --config file.toml --tokenizer DIR | --hf MODEL_ID   [--tasks a,b] [--limit N] --out results.json"""
 
 import argparse, json
@@ -41,6 +44,19 @@ def main(argv=None) -> None:
     b.add_argument("--config")
     b.add_argument("--tokenizer")
     b.add_argument("--max-len", type=int, default=1024)
+    o = sub.add_parser("overlap")
+    [o.add_argument(f"--{x}", required=True) for x in ("heldout", "bins", "tokenizer", "out")]
+    o.add_argument("--window", type=int, default=13)
+    o.add_argument("--workers", type=int, default=8)
+    o.add_argument("--clean-out", default="")
+    bs = sub.add_parser("bootstrap")
+    bs.add_argument("--results", nargs="+", required=True)
+    bs.add_argument("--group", required=True)
+    bs.add_argument("--mode", default="norm", choices=["norm", "raw"])
+    bs.add_argument("--draws", type=int, default=10000)
+    bs.add_argument("--out", default="")
+    x = sub.add_parser("export")
+    [x.add_argument(f"--{k}", required=True) for k in ("ckpt", "config", "tokenizer", "out")]
     f = sub.add_parser("finetune")
     [f.add_argument(f"--{x}", required=True) for x in ("config", "data", "out")]
     f.add_argument("--init", default="")
@@ -169,6 +185,23 @@ def main(argv=None) -> None:
         else:
             p.error("bpb needs --hf MODEL_ID, or --ckpt with --config and --tokenizer")
         bpb.run(scorer, a.heldout, a.out, ours, a.max_len)
+    elif a.cmd == "overlap":
+        from .evals import overlap
+
+        overlap.run(
+            a.heldout, a.bins, a.tokenizer, a.out, a.window, a.workers, clean_dir=a.clean_out
+        )
+    elif a.cmd == "bootstrap":
+        from .evals import bootstrap
+
+        text = bootstrap.table(a.results, a.group, a.mode, a.draws)
+        print(text)
+        if a.out:
+            open(a.out, "w").write(text)
+    elif a.cmd == "export":
+        from .export import export_hf
+
+        export_hf(a.ckpt, C.load(a.config), a.tokenizer, a.out)
     elif a.cmd == "eval":
         from .evals.run import run_tasks
         from .evals import scoring

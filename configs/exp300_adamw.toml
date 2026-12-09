@@ -1,0 +1,26 @@
+run = "exp300_adamw"
+[data]
+dir = "bin/exp300"
+seq = 1024
+[data.mix]
+ar_aw24 = 0.20
+ar_fw2 = 0.30
+en_fwedu = 0.50
+[model]
+hidden_size = 768
+intermediate_size = 2048
+layers = 16
+heads = 12
+[optim]
+name = "adamw"
+muon_lr = 0.02
+lr = 6e-4
+[schedule]
+warmup = 50
+decay_frac = 0.2
+[train]
+tokens = 3e8
+micro_batch = 64
+compile = true
+eval_every = 100
+save_every = 500

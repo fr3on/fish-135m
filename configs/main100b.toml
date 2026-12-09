@@ -1,0 +1,35 @@
+run = "main100b"
+[data]
+dir = "bin/main"
+seq = 2048
+[data.mix]
+ar_aw24 = 0.13
+ar_fw2 = 0.15
+ar_hplt = 0.22
+en_fwedu = 0.25
+en_dclm = 0.25
+[data.mix_final]
+ar_aw24 = 0.25
+ar_fw2 = 0.05
+ar_hplt = 0.20
+en_fwedu = 0.40
+en_dclm = 0.10
+[model]
+hidden_size = 768
+intermediate_size = 2048
+layers = 16
+heads = 12
+[optim]
+name = "muon"
+muon_lr = 0.02
+lr = 6e-4
+[schedule]
+warmup = 500
+decay_frac = 0.2
+[train]
+tokens = 1e11
+bs_tokens = 1048576
+micro_batch = 32
+compile = true
+eval_every = 2000
+save_every = 2000

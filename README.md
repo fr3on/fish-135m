@@ -8,54 +8,118 @@
 [![ci](https://github.com/fr3on/fish-135m/actions/workflows/ci.yml/badge.svg)](https://github.com/fr3on/fish-135m/actions/workflows/ci.yml)
 [![model](https://img.shields.io/badge/%F0%9F%A4%97%20model-Fish--135M-yellow)](https://huggingface.co/fr3on/Fish-135M)
 
-A 137M-parameter Arabic + English base language model, trained from scratch on 10B tokens with one H100 in about 11.6 hours. Weights: [fr3on/Fish-135M on Hugging Face](https://huggingface.co/fr3on/Fish-135M). This repo has the training and evaluation code, the 32k tokenizer, and the results. The write-up is [Fish-135M.pdf](Fish-135M.pdf) (three pages).
+A 137.8M-parameter Arabic and English language model, trained from scratch on 100B tokens (45.9B Arabic, 53.7B English) in 20.7 hours on four H100 GPUs. It has a lower Arabic loss than models up to four times its size, and a higher English loss than the best of them.
 
-## Architecture
+This repo has the training and evaluation code, the 32k tokenizer and the configuration of the run. Weights (Apache-2.0): [fr3on/Fish-135M on Hugging Face](https://huggingface.co/fr3on/Fish-135M).
 
-![Fish-135M architecture](assets/architecture.svg)
+<p align="center"><img src="assets/architecture.png" width="440" alt="Fish-135M architecture"></p>
 
-The model is the standard Llama decoder from `transformers` (see [`src/fish/models/llama.py`](src/fish/models/llama.py)): 16 pre-norm blocks, 12-head attention with rotary positions, a SwiGLU MLP, and the output head tied to the embedding.
+The model is the standard Llama decoder from `transformers` (see [`src/fish/models/llama.py`](src/fish/models/llama.py)): 16 pre-norm blocks, 12-head attention with rotary positions, a SwiGLU MLP, and the output head tied to the embedding. The block matrices are trained with Muon, the embedding and the norms with AdamW.
 
 ## Results
 
-**Loss on clean Wikipedia text** (bits per byte, lower is better). Same normalised text for every model, with documents that overlap our training data removed.
+Loss in bits per byte (lower is better) on test documents that share under 2% of their 13-token windows with the training data. Every model reads the same normalised text. News is 400 Arabic articles from 2026.
 
-| Model | Params | Arabic | English |
-|---|---|---|---|
-| **Fish-135M** | 137M | **0.83** | 1.17 |
-| Qwen3-0.6B | 596M | 1.20 | 1.05 |
-| SmolLM2-135M | 134M | 1.49 | 0.94 |
-| Pythia-160M | 162M | 2.30 | 1.23 |
+| Model | Params | Wikipedia ar | Wikipedia en | News ar |
+|---|---|---|---|---|
+| **Fish-135M** | 137M | **0.760** | 1.121 | **0.590** |
+| Qwen2.5-0.5B | 494M | 0.907 | 0.895 | 0.753 |
+| Qwen3-0.6B | 596M | 1.058 | 1.027 | 0.923 |
+| SmolLM2-360M | 362M | 1.283 | 0.885 | 1.232 |
+| SmolLM2-135M | 135M | 1.391 | 0.972 | 1.342 |
+| OPT-125M | 125M | 1.578 | 1.012 | 1.526 |
+| GPT-2 small | 124M | 1.721 | 1.090 | 1.674 |
+| Pythia-160M | 162M | 1.843 | 1.174 | 1.768 |
 
-Fish has the lowest Arabic loss of the four. On English it is behind Qwen3-0.6B and SmolLM2-135M. Per-model numbers: `results/ood/ood_clean_res/`.
+On ArabicMMLU Fish scores 34.4%, the highest of the eight models (chance 29.3%). On HellaSwag and ARC-Easy it is level with GPT-2 and OPT, and SmolLM2 and Qwen are far above it. The 95% interval over documents is about 0.02 bits per byte; the results are from one run.
 
-**Answering from a passage** (XQuAD, never trained on; 200 questions per language; share of replies containing the gold answer):
+## Use the model
 
-| Model | Arabic | English |
-|---|---|---|
-| Fish-135M, best fine-tune | 13% | 18% |
-| SmolLM2-135M, same data | 5% | 38.5% |
-| Qwen3-0.6B, same data | 35-40% | 61.5-67.5% |
+```python
+import torch
+from transformers import AutoModelForCausalLM, PreTrainedTokenizerFast
+from fish_normalize import normalize   # in the Hugging Face repo
 
-Run-to-run noise is large (about 6 points between seeds). All runs: `results/citation_summary.md`.
-
-## Quick start
-
-```bash
-pip install -e .[dev]                                   # core only
-python -m unittest discover -s tests                    # 31 tests, no GPU needed
-fish config configs/smoke.toml train.seed=1             # print the resolved config and its hash
-fish train configs/s135.toml train.tokens=10e9 data.dir=bin/D   # GPU, resumes automatically
+tok = PreTrainedTokenizerFast(tokenizer_file="tokenizer.json")
+model = AutoModelForCausalLM.from_pretrained("fr3on/Fish-135M").eval()
+ids = torch.tensor([[0] + tok(normalize("القاهرة هي عاصمة"))["input_ids"]])
+print(tok.decode(model.generate(ids, max_new_tokens=40, do_sample=False)[0][1:]))
 ```
 
-Training needs `pip install -e .[train]` and a GPU.
+Arabic text must go through `normalize()` first, and the sequence starts with token id 0.
+
+## Install
+
+```bash
+pip install -e .[dev]                   # core only
+python -m unittest discover -s tests    # unit tests, no GPU needed
+pip install -e .[train]                 # training and evaluation need a GPU
+```
+
+## Train
+
+Tokenise the corpus, train on four GPUs (the run resumes from its last checkpoint), then export a Hugging Face folder.
+
+```bash
+fish tokenize \
+  --tokenizer tokenizer --corpus corpus --heldout heldout --out bin/main
+
+torchrun --nproc_per_node=4 $(which fish) train configs/main100b.toml
+
+fish export \
+  --ckpt runs/main100b/model.pt --config configs/main100b.toml \
+  --tokenizer tokenizer --out hf
+```
+
+## Evaluate
+
+**1. Check the test text against the training data.** `fish overlap` hashes every window of 13 token ids of the test documents and looks them up in the tokenised training files. `--clean-out` keeps only the documents with under 2% overlap.
+
+```bash
+fish overlap \
+  --heldout heldout --bins bin/main --tokenizer tokenizer \
+  --out overlap.json --clean-out heldout_clean
+```
+
+**2. Measure the loss.** `fish bpb` reports bits per byte on the raw and on the normalised text, for this model and for any Hugging Face model, and saves the bits of every document.
+
+```bash
+fish bpb \
+  --heldout heldout_clean --config configs/main100b.toml \
+  --ckpt runs/main100b/model.pt --tokenizer tokenizer --out bpb_fish.json
+
+fish bpb \
+  --heldout heldout_clean --hf Qwen/Qwen2.5-0.5B --out bpb_qwen.json
+```
+
+**3. Get intervals.** `fish bootstrap` resamples the documents for 95% intervals and for the paired difference to the first file.
+
+```bash
+fish bootstrap --results bpb_fish.json bpb_qwen.json --group wiki_ar_clean
+```
+
+**4. Multiple-choice tests.**
+
+```bash
+fish eval \
+  --config configs/main100b.toml --ckpt runs/main100b/model.pt \
+  --tokenizer tokenizer --out downstream.json
+```
+
+`scripts/news_test_set.py` builds the news test set from a scrape and splits it by site and by period. `configs/exp300_muon.toml` and `configs/exp300_adamw.toml` are the short Muon against AdamW comparison.
 
 ## Limits
 
-- Base model only, not instruction-tuned.
-- Reading a retrieved passage and giving an exact cited answer is weak. Work on it is paused.
-- Weights, training data and some pipeline scripts that read private collections are not in this repo.
+- A base model: it predicts text and does not follow instructions.
+- English is well behind Qwen and SmolLM2.
+- One run, one seed; no ablation of the data mix or the tokenizer.
+- The training data are web crawls. The dataset licences (ODC-By, CC0, CC-BY-4.0) cover the collections, not the copyright of the crawled pages.
+- Weights and tokenizer are on Hugging Face, not in this repo. The training data and some scripts that read private collections are not included.
 
 ## License
 
-Code: MIT, see [LICENSE](LICENSE). The weights are released for research; the licences of some training data have not been checked yet.
+Code: MIT, see [LICENSE](LICENSE). Weights and tokenizer: Apache-2.0.
+
+## Paper
+
+Ahmed Mardi, *Fish-135M: A Small Arabic and English Language Model Trained from Scratch*. The link will be added when the paper is published.

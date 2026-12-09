@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: If you use this work, please cite the paper.
+title: "Fish-135M: A Small Arabic and English Language Model Trained from Scratch"
+type: software
+authors:
+  - family-names: Mardi
+    given-names: Ahmed
+    orcid: "https://orcid.org/0009-0000-3704-8209"
+license: MIT
+repository-code: "https://github.com/fr3on/fish-135m"
+preferred-citation:
+  type: article
+  title: "Fish-135M: A Small Arabic and English Language Model Trained from Scratch"
+  authors:
+    - family-names: Mardi
+      given-names: Ahmed
+  year: 2026
+  doi: "10.5281/zenodo.25012804"
+  publisher:
+    name: Zenodo

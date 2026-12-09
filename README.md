@@ -6,6 +6,7 @@
 ![languages](https://img.shields.io/badge/languages-Arabic%20%7C%20English-green)
 ![python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 [![ci](https://github.com/fr3on/fish-135m/actions/workflows/ci.yml/badge.svg)](https://github.com/fr3on/fish-135m/actions/workflows/ci.yml)
+[![paper](https://img.shields.io/badge/paper-Zenodo-1682D4)](https://doi.org/10.5281/zenodo.25012804)
 [![model](https://img.shields.io/badge/%F0%9F%A4%97%20model-Fish--135M-yellow)](https://huggingface.co/fr3on/Fish-135M)
 
 A 137.8M-parameter Arabic and English language model, trained from scratch on 100B tokens (45.9B Arabic, 53.7B English) in 20.7 hours on four H100 GPUs. It has a lower Arabic loss than models up to four times its size, and a higher English loss than the best of them.
@@ -122,4 +123,15 @@ Code: MIT, see [LICENSE](LICENSE). Weights and tokenizer: Apache-2.0.
 
 ## Paper
 
-Ahmed Mardi, *Fish-135M: A Small Arabic and English Language Model Trained from Scratch*. The link will be added when the paper is published.
+Mardi, A. (2026). *Fish-135M: A Small Arabic and English Language Model Trained from Scratch*. Zenodo. https://doi.org/10.5281/zenodo.25012804
+
+```bibtex
+@misc{mardi2026fish135m,
+  author    = {Mardi, Ahmed},
+  title     = {Fish-135M: A Small Arabic and English Language Model Trained from Scratch},
+  year      = {2026},
+  doi       = {10.5281/zenodo.25012804},
+  url       = {https://doi.org/10.5281/zenodo.25012804},
+  publisher = {Zenodo}
+}
+```

@@ -1,6 +1,6 @@
 [project]
 name = "fish-135m"
-version = "0.0.1"
+version = "0.0.2"
 description = "Train and evaluate small Arabic+English language models on one GPU, reproducibly"
 readme = "README.md"
 requires-python = ">=3.11"

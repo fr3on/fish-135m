@@ -1,8 +1,8 @@
 # Fish-135M
 
-<p align="center"><img src="assets/cover.png" alt="Fish-135M: Arabic Wikipedia 0.907 to 0.760 bits per byte, Arabic news 0.753 to 0.590" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/fr3on/fish-135m/main/assets/cover.png" alt="Fish-135M: Arabic Wikipedia 0.907 to 0.760 bits per byte, Arabic news 0.753 to 0.590" width="100%"></p>
 
-[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/fr3on/fish-135m/blob/main/LICENSE)
 [![pypi](https://img.shields.io/pypi/v/fish-135m?color=blue)](https://pypi.org/project/fish-135m/)
 ![status](https://img.shields.io/badge/status-research-orange)
 ![params](https://img.shields.io/badge/params-137M-blue)
@@ -16,9 +16,9 @@ A 137.8M-parameter Arabic and English language model, trained from scratch on 10
 
 This repo has the training and evaluation code, the 32k tokenizer and the configuration of the run. Weights (Apache-2.0): [fr3on/Fish-135M on Hugging Face](https://huggingface.co/fr3on/Fish-135M).
 
-<p align="center"><img src="assets/architecture.png" width="440" alt="Fish-135M architecture"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/fr3on/fish-135m/main/assets/architecture.png" width="440" alt="Fish-135M architecture"></p>
 
-The model is the standard Llama decoder from `transformers` (see [`src/fish/models/llama.py`](src/fish/models/llama.py)): 16 pre-norm blocks, 12-head attention with rotary positions, a SwiGLU MLP, and the output head tied to the embedding. The block matrices are trained with Muon, the embedding and the norms with AdamW.
+The model is the standard Llama decoder from `transformers` (see [`src/fish/models/llama.py`](https://github.com/fr3on/fish-135m/blob/main/src/fish/models/llama.py)): 16 pre-norm blocks, 12-head attention with rotary positions, a SwiGLU MLP, and the output head tied to the embedding. The block matrices are trained with Muon, the embedding and the norms with AdamW.
 
 ## Results
 
@@ -193,7 +193,7 @@ fish qa --eval data/tydi_ar_eval.jsonl --models fr3on/Fish-135M runs/sft_tydi/be
 
 ## License
 
-Code: MIT, see [LICENSE](LICENSE). Weights and tokenizer: Apache-2.0.
+Code: MIT, see [LICENSE](https://github.com/fr3on/fish-135m/blob/main/LICENSE). Weights and tokenizer: Apache-2.0.
 
 ## Paper
 

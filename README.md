@@ -62,6 +62,8 @@ Arabic text must go through `normalize()` first, and the sequence starts with to
 
 ## Install
 
+From PyPI: `pip install fish-135m` (the core: config, registry, text normalisation) or `pip install "fish-135m[train]"` (adds torch and the training, evaluation and fine-tuning commands; needs a GPU to be useful). From a clone:
+
 ```bash
 pip install -e .[dev]                   # core only
 python -m unittest discover -s tests    # unit tests, no GPU needed

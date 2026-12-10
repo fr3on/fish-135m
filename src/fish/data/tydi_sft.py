@@ -10,10 +10,32 @@ so the model may have seen the passages; the questions and answers it has not.
 usage: fish data tydi-sft --out data/tydi_ar [--window 1200]
 """
 
-import argparse, io, json, random, urllib.request
+import argparse, io, json, random, re, urllib.request
 
 
 BASE = "https://huggingface.co/api/datasets/google-research-datasets/tydiqa/parquet/secondary_task/{}/0.parquet"
+
+
+XQUAD = "https://huggingface.co/api/datasets/google/xquad/parquet/xquad.ar/validation/0.parquet"
+FORMATS = {
+    # passage first, then the question (the default)
+    "ctxq": "السياق: {ctx}\nالسؤال: {q}\nالجواب:",
+    # the question before the passage as well, so the model reads the passage knowing what to look for
+    "qctxq": "السؤال: {q}\nالسياق: {ctx}\nالسؤال: {q}\nالجواب:",
+}
+
+
+def grams(text, n=8):
+    w = re.findall(r"\w+", text.lower())
+    return {" ".join(w[i : i + n]) for i in range(max(0, len(w) - n + 1))}
+
+
+def load_xquad():
+    """XQuAD Arabic (1,190 questions, translated SQuAD, never trained on) in the same row layout"""
+    import pyarrow.parquet as pq
+
+    table = pq.read_table(io.BytesIO(urllib.request.urlopen(XQUAD).read()))
+    return [dict(r, title=r["id"]) for r in table.to_pylist()]
 
 
 def load(split):
@@ -31,10 +53,13 @@ def window(ctx, start, alen, size):
     return ctx[s : s + size]
 
 
-def rows(src, size, banned_titles=(), banned_ctx=()):
+def rows(src, size, fmt, banned_titles=(), banned_ctx=(), banned_grams=frozenset()):
     out, drop = [], 0
     for r in src:
         if r["title"] in banned_titles or r["context"] in banned_ctx:
+            drop += 1
+            continue
+        if banned_grams and grams(r["context"]) & banned_grams:
             drop += 1
             continue
         a, st = r["answers"]["text"][0], int(r["answers"]["answer_start"][0])
@@ -44,7 +69,7 @@ def rows(src, size, banned_titles=(), banned_ctx=()):
             continue
         out.append(
             {
-                "prompt": f"السياق: {ctx}\nالسؤال: {r['question']}\nالجواب:",
+                "prompt": FORMATS[fmt].format(ctx=ctx, q=r["question"]),
                 "response": a,
                 "answers": list(r["answers"]["text"]),
                 "id": r["id"],
@@ -57,13 +82,28 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="fish data tydi-sft")
     ap.add_argument("--out", required=True)
     ap.add_argument("--window", type=int, default=1200)
+    ap.add_argument("--format", choices=sorted(FORMATS), default="ctxq")
+    ap.add_argument(
+        "--xquad",
+        action="store_true",
+        help="also write <out>_xquad.jsonl and drop train passages that share an 8-word run with an XQuAD passage",
+    )
     a = ap.parse_args(argv)
     tr, va = load("train"), load("validation")
-    ev, d_ev = rows(va, a.window)
+    ev, d_ev = rows(va, a.window, a.format)
     tt, tc = {r["title"] for r in va}, {r["context"] for r in va}
-    train, d_tr = rows(tr, a.window, tt, tc)
+    xg, outs = frozenset(), [("eval", ev)]
+    if a.xquad:
+        xq = load_xquad()
+        for r in xq:
+            xg |= grams(r["context"])
+        xrows, d_x = rows(xq, a.window, a.format)
+        outs.append(("xquad", xrows))
+        print(f"xquad arabic {len(xq)} -> kept {len(xrows)} (dropped {d_x})")
+    train, d_tr = rows(tr, a.window, a.format, tt, tc, xg)
+    outs.insert(0, ("train", train))
     random.Random(0).shuffle(train)
-    for name, data in (("train", train), ("eval", ev)):
+    for name, data in outs:
         with open(f"{a.out}_{name}.jsonl", "w", encoding="utf-8") as f:
             for r in data:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")

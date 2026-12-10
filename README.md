@@ -39,14 +39,21 @@ On ArabicMMLU Fish scores 34.4%, the highest of the eight models (chance 29.3%).
 ## Use the model
 
 ```python
-import torch
+import sys, torch
+from huggingface_hub import snapshot_download
 from transformers import AutoModelForCausalLM, PreTrainedTokenizerFast
-from fish_normalize import normalize   # in the Hugging Face repo
 
-tok = PreTrainedTokenizerFast(tokenizer_file="tokenizer.json")
-model = AutoModelForCausalLM.from_pretrained("fr3on/Fish-135M").eval()
-ids = torch.tensor([[0] + tok(normalize("القاهرة هي عاصمة"))["input_ids"]])
-print(tok.decode(model.generate(ids, max_new_tokens=40, do_sample=False)[0][1:]))
+path = snapshot_download("fr3on/Fish-135M")   # weights, tokenizer and fish_normalize.py
+sys.path.insert(0, path)
+from fish_normalize import normalize
+
+tok = PreTrainedTokenizerFast(tokenizer_file=f"{path}/tokenizer.json")
+model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32).eval()
+
+text = "القاهرة هي عاصمة"
+ids = torch.tensor([[0] + tok(normalize(text))["input_ids"]])   # id 0 is the end-of-text token, used as the start token
+out = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=40, do_sample=False)
+print(tok.decode(out[0][1:]))
 ```
 
 Arabic text must go through `normalize()` first, and the sequence starts with token id 0.
@@ -123,6 +130,8 @@ fish eval \
 | Qwen2.5-0.5B, after | 53.0 [49.7, 56.1] | 76.3 [74.0, 78.4] |
 
 95% bootstrap intervals over the questions. Before fine-tuning both models only continue the text, so the low scores say that they do not know the answer format, not that they cannot read. Two examples in the prompt did not help the base Fish (F1 9.8). After fine-tuning Qwen is ahead by 11.5 F1 points (8.7 to 14.1), with 3.6 times the parameters and far more pre-training data. The two models used different learning rates (2e-5 and 1e-5) and neither was tuned; the passages come from Arabic Wikipedia, which Fish saw in pre-training, but the questions and answers it did not. One task, one seed. These fine-tuning results are not in the paper.
+
+The questions above are in distribution: the validation set is TyDi like the training data, and the model gets one passage. The citation task of the earlier 10B-token Fish was harder and tested on questions it never trained on: choose the answer and the number of its source among six passages, or say NOT FOUND, on 200 Arabic XQuAD questions (`fish cite`, `fish finetune`). After fine-tuning on 17.7k TyDi examples that Fish had the right answer on 6 to 13% of them, and Qwen3-0.6B on 35 to 40%. So the table says that Fish can pick an answer out of one passage once it has been taught the format, not that it can cite sources. We have not yet run the new fine-tune on that citation test or on XQuAD.
 
 Data: TyDi QA (Clark et al., 2020, *TACL* 8, [doi:10.1162/tacl_a_00317](https://doi.org/10.1162/tacl_a_00317)). Reference model: Qwen2.5 (Qwen Team, 2024, [arXiv:2412.15115](https://arxiv.org/abs/2412.15115)).
 

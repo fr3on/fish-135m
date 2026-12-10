@@ -1,7 +1,8 @@
 [project]
-name = "fish"
+name = "fish-135m"
 version = "0.0.1"
 description = "Train and evaluate small Arabic+English language models on one GPU, reproducibly"
+readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
 dependencies = []                       # the core (config, registry, manifest, text normalisation) uses only the standard library
@@ -9,6 +10,11 @@ dependencies = []                       # the core (config, registry, manifest, 
 [project.optional-dependencies]
 train = ["torch", "transformers", "tokenizers", "numpy", "pandas", "datasets", "huggingface_hub", "pyarrow", "scikit-learn", "joblib"]
 dev = ["pytest", "numpy"]
+
+[project.urls]
+Homepage = "https://github.com/fr3on/fish-135m"
+Model = "https://huggingface.co/fr3on/Fish-135M"
+Paper = "https://doi.org/10.5281/zenodo.25012804"
 
 [project.scripts]
 fish = "fish.cli:main"

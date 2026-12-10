@@ -3,6 +3,7 @@
 <p align="center"><img src="assets/cover.png" alt="Fish-135M: Arabic Wikipedia 0.907 to 0.760 bits per byte, Arabic news 0.753 to 0.590" width="100%"></p>
 
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![pypi](https://img.shields.io/pypi/v/fish-135m?color=blue)](https://pypi.org/project/fish-135m/)
 ![status](https://img.shields.io/badge/status-research-orange)
 ![params](https://img.shields.io/badge/params-137M-blue)
 ![languages](https://img.shields.io/badge/languages-Arabic%20%7C%20English-green)

@@ -38,12 +38,12 @@ def load_xquad():
     return [dict(r, title=r["id"]) for r in table.to_pylist()]
 
 
-def load(split):
-    """Arabic rows of one split as a list of dicts"""
+def load(split, lang="arabic"):
+    """rows of one language of one split as a list of dicts"""
     import pyarrow.parquet as pq
 
     table = pq.read_table(io.BytesIO(urllib.request.urlopen(BASE.format(split)).read()))
-    return [r for r in table.to_pylist() if r["id"].startswith("arabic")]
+    return [r for r in table.to_pylist() if r["id"].startswith(lang)]
 
 
 def window(ctx, start, alen, size):

@@ -5,8 +5,9 @@ fish train    file.toml [a.b=value ...] [--out runs/NAME]  train (resumes if the
 fish bpb      --heldout DIR --out results.json (--hf MODEL_ID | --ckpt model.pt --config file.toml --tokenizer DIR) [--max-len N]
 fish finetune --config file.toml --init model.pt --tokenizer DIR --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 1e-4 --absent-frac 0.15]
 fish sft      --model fr3on/Fish-135M --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 3e-5 --template "{prompt}\\n"]   fine-tune any Hugging Face causal LM
+fish instruct-eval --models MODEL [MODEL ...] [--out results.json]   42 fixed Arabic and English prompts, rule-checked (facts, formats, language, loops)
 fish qa       --eval items.jsonl --models MODEL [MODEL ...] [--limit N --shots N --train pairs.jsonl --out results.json]   exact match and F1 with intervals
-fish data     news|tydi-cite|tydi-sft ARGS ...     build test and training sets (news_test_set, TyDi citation data, TyDi QA fine-tune data); `fish data NAME -h` for each
+fish data     news|tydi-cite|tydi-sft|squad-ar|cite-sft|instruct ARGS ...     build test and training sets (news_test_set, TyDi citation data, TyDi QA fine-tune data); `fish data NAME -h` for each
 fish dump-answers MODEL.pt CONFIG TOKENIZER_DIR ITEMS.json OUT.json [N_PER_LANG]   model replies with question, gold answer and passage, for manual review
 fish cite     --model model.pt --config file.toml --tokenizer DIR --items items.json [--hard hard_sets.json] --out results.json
 fish diagnose --model model.pt --config file.toml --tokenizer DIR --items items.json --out results.json [--per-lang 100]
@@ -75,7 +76,9 @@ def main(argv=None) -> None:
     f.add_argument("--fit-with", default="")
     f.add_argument("--seed", type=int, default=0)
     dt = sub.add_parser("data")
-    dt.add_argument("which", choices=["news", "tydi-cite", "tydi-sft"])
+    dt.add_argument(
+        "which", choices=["news", "tydi-cite", "tydi-sft", "squad-ar", "cite-sft", "instruct"]
+    )
     dt.add_argument("args", nargs=argparse.REMAINDER)
     dm = sub.add_parser("dump-answers")
     dm.add_argument("args", nargs=argparse.REMAINDER)
@@ -96,6 +99,10 @@ def main(argv=None) -> None:
     sf.add_argument("--max-examples", type=int, default=0)
     sf.add_argument("--samples", type=int, default=3)
     sf.add_argument("--seed", type=int, default=0)
+    ie = sub.add_parser("instruct-eval")
+    ie.add_argument("--models", nargs="+", required=True)
+    ie.add_argument("--max-new", type=int, default=80)
+    ie.add_argument("--out", default="")
     qa = sub.add_parser("qa")
     qa.add_argument("--eval", required=True)
     qa.add_argument("--models", nargs="+", required=True)
@@ -159,7 +166,14 @@ def main(argv=None) -> None:
     elif a.cmd == "data":
         import importlib
 
-        mod = {"news": "news", "tydi-cite": "tydi_cite", "tydi-sft": "tydi_sft"}[a.which]
+        mod = {
+            "news": "news",
+            "tydi-cite": "tydi_cite",
+            "tydi-sft": "tydi_sft",
+            "squad-ar": "squad_ar",
+            "cite-sft": "cite_sft",
+            "instruct": "instruct",
+        }[a.which]
         importlib.import_module(f"fish.data.{mod}").main(a.args)
     elif a.cmd == "dump-answers":
         from .evals import dump_answers
@@ -186,6 +200,10 @@ def main(argv=None) -> None:
             a.samples,
             a.seed,
         )
+    elif a.cmd == "instruct-eval":
+        from .evals import instruct
+
+        instruct.run(a.models, a.out, a.max_new)
     elif a.cmd == "qa":
         from .evals import qa
 

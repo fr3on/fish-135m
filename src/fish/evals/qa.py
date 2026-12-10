@@ -59,7 +59,7 @@ def run(
     per_item, summary = {}, {}
     for m in models:
         lm = hf.load(m, torch.float32, device)
-        net, ems, f1s = lm.model.eval(), [], []
+        net, ems, f1s, preds = lm.model.eval(), [], [], []
         for it in items:
             ids = torch.tensor([[lm.eos] + lm.encode(prefix + it["prompt"] + "\n")], device=device)
             with torch.no_grad():
@@ -74,8 +74,9 @@ def run(
             pred = lm.decode(o[0, ids.shape[1] :]).split("\n")[0].strip()
             e, f = score_one(pred, it["answers"], score_norm)
             ems.append(e)
+            preds.append(pred)
             f1s.append(f)
-        per_item[m] = (np.array(ems), np.array(f1s))
+        per_item[m] = (np.array(ems), np.array(f1s), preds)
         n = len(items)
         summary[m] = {
             "EM": round(100 * float(np.mean(ems)), 1),
@@ -105,7 +106,8 @@ def run(
                 {
                     "summary": summary,
                     "per_item": {
-                        k: {"em": v[0].tolist(), "f1": v[1].tolist()} for k, v in per_item.items()
+                        k: {"em": v[0].tolist(), "f1": v[1].tolist(), "pred": v[2]}
+                        for k, v in per_item.items()
                     },
                 },
                 f,

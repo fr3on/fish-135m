@@ -52,9 +52,11 @@ model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.float32).eval()
 
 text = "القاهرة هي عاصمة"
 ids = torch.tensor([[0] + tok(normalize(text))["input_ids"]])   # id 0 is the end-of-text token, used as the start token
-out = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=40, do_sample=False)
+out = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=100, do_sample=False, repetition_penalty=1.15)
 print(tok.decode(out[0][1:]))
 ```
+
+Greedy decoding of a small base model repeats itself in long outputs, so the example uses `repetition_penalty=1.15`; without it the 100-token text above loops ("... وعنها حوالي 130 كم" again and again). Sampling (`do_sample=True, temperature=0.7, top_p=0.9`) is the other fix.
 
 Arabic text must go through `normalize()` first, and the sequence starts with token id 0.
 
@@ -131,7 +133,42 @@ fish eval \
 
 95% bootstrap intervals over the questions. Before fine-tuning both models only continue the text, so the low scores say that they do not know the answer format, not that they cannot read. Two examples in the prompt did not help the base Fish (F1 9.8). After fine-tuning Qwen is ahead by 11.5 F1 points (8.7 to 14.1), with 3.6 times the parameters and far more pre-training data. The two models used different learning rates (2e-5 and 1e-5) and neither was tuned; the passages come from Arabic Wikipedia, which Fish saw in pre-training, but the questions and answers it did not. One task, one seed. These fine-tuning results are not in the paper.
 
-The questions above are in distribution: the validation set is TyDi like the training data, and the model gets one passage. The citation task of the earlier 10B-token Fish was harder and tested on questions it never trained on: choose the answer and the number of its source among six passages, or say NOT FOUND, on 200 Arabic XQuAD questions (`fish cite`, `fish finetune`). After fine-tuning on 17.7k TyDi examples that Fish had the right answer on 6 to 13% of them, and Qwen3-0.6B on 35 to 40%. So the table says that Fish can pick an answer out of one passage once it has been taught the format, not that it can cite sources. We have not yet run the new fine-tune on that citation test or on XQuAD.
+The questions above are in distribution: the validation set is TyDi like the training data, and the model gets one passage. The citation task of the earlier 10B-token Fish was harder and tested on questions it never trained on: choose the answer and the number of its source among six passages, or say NOT FOUND, on 200 Arabic XQuAD questions (`fish cite`, `fish finetune`). After fine-tuning on 17.7k TyDi examples that Fish had the right answer on 6 to 13% of them, and Qwen3-0.6B on 35 to 40%. So the table says that Fish can pick an answer out of one passage once it has been taught the format, not that it can cite sources. The next section runs the new fine-tune on XQuAD and on a citation test.
+
+### More data, a second test, and the limits
+
+TyDi alone does not carry over to another dataset. As an independent test we use the 1,190 Arabic XQuAD questions (no passage shares an 8-word run with the training data). Before fine-tuning Fish scores F1 5.5 there; after the TyDi fine-tune above, 22.4. Adding Arabic SQuAD (48k questions translated to Arabic, [Mozannar et al., 2019](https://arxiv.org/abs/1906.05394), built from SQuAD, CC BY-SA 4.0; `fish data squad-ar`) and putting the question before and after the passage raised it a lot more than the learning rate did:
+
+| Fine-tune data and prompt | TyDi F1 (921) | XQuAD F1 (1,190) |
+|---|---|---|
+| TyDi, passage then question | 64.8 | 22.4 |
+| TyDi, question before and after the passage | 68.5 | 21.7 |
+| Arabic SQuAD only | 37.3 | 30.1 |
+| TyDi + Arabic SQuAD | 62.4 | 31.4 |
+| **TyDi + Arabic SQuAD, question before and after** | 62.7 | **34.7** [32.3, 37.2] |
+| the same + 10k citation examples (`fish data cite-sft`) | 63.0 | 34.1 |
+
+The error analysis of the TyDi-only model on XQuAD says why: 64% of the answers share no word with the gold answer, usually a wrong span or the wrong kind of answer, so what limits it is matching the question to the right span, and that is learned from more varied questions, not from a better learning rate. Same seed and setup in every row; the intervals are 95% bootstrap intervals, and the gap between the last two TyDi + SQuAD rows and the first is outside them on XQuAD.
+
+The last row was also run on the citation test of `fish cite` (800 TyDi validation items; six passages, answer and source number, or NOT FOUND). With the gold passage among six it gets the right answer on 27.5% (Arabic) and 30.0% (English) of the easy items and 20.0% and 16.0% of the hard ones, and the right source on about half. Forced to answer, it is right on 48% of Arabic items when only the gold passage is shown and 23% with six, so about half of the answers are lost to finding the passage among distractors; the rest may come from the new answer format, which we did not separate. It tells NOT FOUND apart from answerable questions better than it acts on it (AUC 0.82 Arabic, 0.87 English; it still answers 64% of the Arabic questions whose answer is missing). We have not tuned this further; in our earlier runs Qwen3-0.6B was far ahead on this task.
+
+Instruction following is a trade against reading. Starting from the best QA model and adding general instructions (Arabic and English, Alpaca-style, `fish data instruct`; sources [alpaca-gpt4-arabic](https://huggingface.co/datasets/FreedomIntelligence/alpaca-gpt4-arabic) and [alpaca-cleaned](https://huggingface.co/datasets/yahma/alpaca-cleaned)) cost reading ability (more of it the more instruction data we added, but the runs differ in more than the amount) and gave a gain on a 42-prompt rule-checked test (`fish instruct-eval`: facts, formats, language, loops; replies are saved so you can read them):
+
+| Model | TyDi F1 | XQuAD F1 | instruct test, pass |
+|---|---|---|---|
+| QA model above | 62.7 | 34.7 | 9% (3 of 32) |
+| + all QA, short instructions (`i4`) | 60.9 | 32.4 | 22% |
+| + QA 48%, instructions (`i3`) | 57.9 | 28.4 | 34% |
+| from the base model, 2 epochs, QA 20% (`i1`) | 37.5 | 16.6 | 38% |
+
+The instruct test has 32 scored prompts, so differences of a few prompts are noise. Replies have the right shape and often the wrong facts (one reply put Beijing in Azerbaijan): fine-tuning teaches the format, not knowledge, and a model trained on 100B tokens does not have much to teach from. These results are not in the paper.
+
+```bash
+fish data squad-ar --out data/squad_ar --format qctxq     # TyDi: fish data tydi-sft --format qctxq
+fish data cite-sft --out data/cite_mix                    # citation examples
+fish data instruct --out data/instruct --max-chars 400    # general instructions
+fish instruct-eval --models runs/sft/best --out ie.json
+```
 
 Data: TyDi QA (Clark et al., 2020, *TACL* 8, [doi:10.1162/tacl_a_00317](https://doi.org/10.1162/tacl_a_00317)). Reference model: Qwen2.5 (Qwen Team, 2024, [arXiv:2412.15115](https://arxiv.org/abs/2412.15115)).
 

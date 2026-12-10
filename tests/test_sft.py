@@ -102,3 +102,68 @@ class QaScoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CiteExampleTests(unittest.TestCase):
+    pool = [{"passage": f"passage {i} about thing {i}", "title": f"t{i}"} for i in range(40)]
+    row = {
+        "passage": "the capital of France is Paris",
+        "question": "capital of France?",
+        "answer": "Paris",
+        "title": "France",
+    }
+
+    @staticmethod
+    def prompt_for(ps, q):
+        return "|".join(ps) + "?" + q
+
+    def test_present_example_cites_the_position_of_the_gold_passage(self):
+        import random
+        from fish.data.cite_sft import make_example
+
+        ex = make_example(
+            random.Random(0), self.row, 0, self.pool, [], absent=0.0, prompt_for=self.prompt_for
+        )
+        ps = ex["prompt"].split("?")[0].split("|")
+        self.assertEqual(len(ps), 6)
+        pos = int(ex["response"].split("[")[1].rstrip("]"))
+        self.assertEqual(ps[pos - 1], self.row["passage"])
+        self.assertEqual(ex["response"].split(" | ")[0], "ANSWER: Paris")
+
+    def test_absent_example_drops_the_gold_passage(self):
+        import random
+        from fish.data.cite_sft import NOT_FOUND, make_example
+
+        ex = make_example(
+            random.Random(0), self.row, 0, self.pool, [], absent=1.0, prompt_for=self.prompt_for
+        )
+        self.assertEqual(ex["response"], NOT_FOUND)
+        self.assertEqual(len(ex["prompt"].split("?")[0].split("|")), 5)
+        self.assertNotIn(self.row["passage"], ex["prompt"])
+
+    def test_distractors_never_contain_the_answer(self):
+        import random
+        from fish.data.cite_sft import make_example
+
+        pool = self.pool + [{"passage": "Paris is nice", "title": "other"}] * 10
+        for seed in range(20):
+            ex = make_example(
+                random.Random(seed),
+                self.row,
+                0,
+                pool,
+                list(range(40, 50)),
+                absent=1.0,
+                prompt_for=self.prompt_for,
+            )
+            self.assertNotIn("Paris", ex["prompt"].split("?")[0])
+
+    def test_too_few_distractors_gives_none(self):
+        import random
+        from fish.data.cite_sft import make_example
+
+        self.assertIsNone(
+            make_example(
+                random.Random(0), self.row, 0, self.pool[:3], [], prompt_for=self.prompt_for
+            )
+        )

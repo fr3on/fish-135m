@@ -183,6 +183,29 @@ fish qa --eval data/tydi_ar_eval.jsonl --models fr3on/Fish-135M runs/sft_tydi/be
 
 `fish sft` fine-tunes any Hugging Face causal model (`--model Qwen/Qwen2.5-0.5B`) and keeps the checkpoint with the lowest holdout loss as `best`. `fish qa` reports exact match and F1 with bootstrap intervals, and the paired difference to the first model; `--shots N --train FILE` adds N solved examples in front of each question. Use the same prompt template when you generate from a fine-tuned model.
 
+### Instruction-following tests
+
+Two commands score a fine-tuned model on rules, with no judge model. `fish ifsuite` generates 530 Arabic and English prompts (`--suite main`: facts, one word, arithmetic, yes/no, sentiment, translation, lists of n, short descriptions, "start with the word", copy, answer in the other language) or 376 (`--suite ctx`: the same kinds of task, but every prompt carries the fact it needs, so only instruction following is tested). `fish ifeval` runs the 541 English prompts of IFEval with the official checker, which you download yourself (see the docstring of [`ifeval.py`](https://github.com/fr3on/fish-135m/blob/main/src/fish/evals/ifeval.py)), and with `--by-instruction` lists every instruction type.
+
+```bash
+fish ifsuite --models fr3on/Fish-135M-Instruct --suite main --out main.json
+fish ifsuite --models fr3on/Fish-135M-Instruct --suite ctx --out ctx.json
+fish ifeval  --models fr3on/Fish-135M-Instruct --scorer-dir DIR --prompts input_data.jsonl --by-instruction --out ifeval.json
+```
+
+With several models the report adds the paired difference to the first one, with a 95% bootstrap interval over the prompts. [`fr3on/Fish-135M-Instruct`](https://huggingface.co/fr3on/Fish-135M-Instruct) is a research-only checkpoint fine-tuned with `fish sft` on Arabic and English instructions plus reading data; its result files are in [`results/instruct/`](https://github.com/fr3on/fish-135m/tree/main/results/instruct).
+
+| | main (530) | knowledge-given (376) | IFEval strict, prompt level |
+|---|---|---|---|
+| Fish-135M-Instruct | 26.4 [22.8, 30.2] | 40.2 [35.4, 44.9] | 13.1 [10.4, 16.1] |
+| SmolLM2-135M-Instruct | 28.5 | 17.6 | 19.8 |
+| SmolLM2-360M-Instruct | 33.0 | 29.5 | 27.2 |
+| Qwen2.5-0.5B-Instruct | 60.0 | 67.3 | 22.7 |
+
+The Fish row is reproduced with the commands above; the comparison rows come from the same test code run earlier, and their result files are not included. Limits of the tests: the suites are templates written for this work, and the knowledge-given suite shares task types with the fine-tuning data, so part of its score is learned templates. Repeating one recipe with another seed moved the main suite by 2.8 points and IFEval by 2.8 points in opposite directions, so treat differences under about 3 points as noise. The paired intervals cover the choice of prompts only.
+
+A DPO run against rule checkers raised the pass rate on the constraint types it was trained on (IFEval strict 13.1 to 18.1) but not on three held-out types (title, postscript, forbidden words: 55.4% to 54.5% of instructions followed), and it lowered the share of answers that finish (91% to 77% within 256 tokens). By the rule fixed before the run that is no clear improvement, so that code is not in this repo.
+
 ## Limits
 
 - A base model: it predicts text and does not follow instructions. It learns a task format from supervised data (see Fine-tune), but its knowledge stays that of a 137M model: fine-tuned on general Arabic instructions it answered in the right style and still got facts wrong.

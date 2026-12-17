@@ -6,6 +6,8 @@ fish bpb      --heldout DIR --out results.json (--hf MODEL_ID | --ckpt model.pt 
 fish finetune --config file.toml --init model.pt --tokenizer DIR --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 1e-4 --absent-frac 0.15]
 fish sft      --model fr3on/Fish-135M --data pairs.jsonl[.gz] --out DIR [--epochs 3 --lr 3e-5 --template "{prompt}\\n"]   fine-tune any Hugging Face causal LM
 fish instruct-eval --models MODEL [MODEL ...] [--out results.json]   42 fixed Arabic and English prompts, rule-checked (facts, formats, language, loops)
+fish ifsuite  --models MODEL [MODEL ...] [--suite main|ctx --out results.json]   530 (main) or 376 (ctx) rule-checked Arabic and English prompts, paired intervals
+fish ifeval   --models MODEL [MODEL ...] --scorer-dir DIR --prompts FILE [--by-instruction --out results.json]   IFEval with the official checker
 fish qa       --eval items.jsonl --models MODEL [MODEL ...] [--limit N --shots N --train pairs.jsonl --out results.json]   exact match and F1 with intervals
 fish data     news|tydi-cite|tydi-sft|squad-ar|cite-sft|instruct ARGS ...     build test and training sets (news_test_set, TyDi citation data, TyDi QA fine-tune data); `fish data NAME -h` for each
 fish dump-answers MODEL.pt CONFIG TOKENIZER_DIR ITEMS.json OUT.json [N_PER_LANG]   model replies with question, gold answer and passage, for manual review
@@ -103,6 +105,27 @@ def main(argv=None) -> None:
     ie.add_argument("--models", nargs="+", required=True)
     ie.add_argument("--max-new", type=int, default=80)
     ie.add_argument("--out", default="")
+    isu = sub.add_parser("ifsuite")
+    isu.add_argument("--models", nargs="+", required=True)
+    isu.add_argument("--suite", choices=["main", "ctx"], default="main")
+    isu.add_argument("--max-new", type=int, default=60)
+    isu.add_argument("--bs", type=int, default=32)
+    isu.add_argument("--template", default=None)
+    isu.add_argument("--rep-pen", type=float, default=1.15)
+    isu.add_argument("--seed", type=int, default=0)
+    isu.add_argument("--out", default="")
+    ife = sub.add_parser("ifeval")
+    ife.add_argument("--models", nargs="+", required=True)
+    ife.add_argument(
+        "--scorer-dir", required=True, help="folder that contains instruction_following_eval/"
+    )
+    ife.add_argument("--prompts", required=True, help="the official input_data.jsonl")
+    ife.add_argument("--max-new", type=int, default=256)
+    ife.add_argument("--bs", type=int, default=16)
+    ife.add_argument("--rep-pen", type=float, default=1.05)
+    ife.add_argument("--limit", type=int, default=0, help="only the first N prompts (smoke test)")
+    ife.add_argument("--by-instruction", action="store_true")
+    ife.add_argument("--out", default="")
     qa = sub.add_parser("qa")
     qa.add_argument("--eval", required=True)
     qa.add_argument("--models", nargs="+", required=True)
@@ -204,6 +227,24 @@ def main(argv=None) -> None:
         from .evals import instruct
 
         instruct.run(a.models, a.out, a.max_new)
+    elif a.cmd == "ifsuite":
+        from .evals import ifsuite
+
+        ifsuite.run(a.models, a.suite, a.out, a.max_new, a.bs, a.template, a.rep_pen, a.seed)
+    elif a.cmd == "ifeval":
+        from .evals import ifeval
+
+        ifeval.run(
+            a.models,
+            a.prompts,
+            a.scorer_dir,
+            a.out,
+            a.max_new,
+            a.bs,
+            a.rep_pen,
+            a.limit,
+            a.by_instruction,
+        )
     elif a.cmd == "qa":
         from .evals import qa
 
